@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import type { S } from "../../src/api/client";
+import { bpRequired, createBody, draftFrom, emptyDraft, updateBody } from "../../src/lib/client-draft";
 import { applyOp, applyOps, takeAnswer, type PendingOp } from "../../src/lib/mutators";
 import captured from "./fixtures/mutators.json";
 
@@ -35,6 +37,30 @@ const CASES = [
     "illness remove",
     "booking edit",
 ];
+
+test("both BP fields become required as soon as either reading is entered", () => {
+    const draft = emptyDraft();
+    assert.equal(bpRequired(draft), false);
+    assert.equal(bpRequired({ ...draft, systolicBp: 120 }), true);
+    assert.equal(bpRequired({ ...draft, diastolicBp: 70 }), true);
+    assert.equal(bpRequired({ ...draft, systolicBp: 0 }), true);
+    const cleared = { ...draft, systolicBp: null, diastolicBp: null };
+    assert.equal(bpRequired(cleared), false);
+    const body = createBody("c1", cleared);
+    assert.equal(body.systolicBp, null);
+    assert.equal(body.diastolicBp, null);
+});
+
+test("editing either BP reading sends the pair; clearing both removes the pair", () => {
+    const client = cases.find((c) => c.name === "client edit")!.before as S["ClientResponse"];
+    const before = { ...client, systolicBp: 120, diastolicBp: 80 };
+    const draft = draftFrom(before);
+    assert.equal(bpRequired(draft), true);
+    assert.deepEqual(updateBody(before, draft), {});
+    assert.deepEqual(updateBody(before, { ...draft, systolicBp: 125 }), { systolicBp: 125, diastolicBp: 80 });
+    assert.deepEqual(updateBody(before, { ...draft, diastolicBp: 70 }), { systolicBp: 120, diastolicBp: 70 });
+    assert.deepEqual(updateBody(before, { ...draft, systolicBp: null, diastolicBp: null }), { clearFields: ["systolicBp", "diastolicBp"] });
+});
 
 test("every op kind has a captured case", () => {
     assert.deepEqual(cases.map((c) => c.name).sort(), [...CASES].sort());

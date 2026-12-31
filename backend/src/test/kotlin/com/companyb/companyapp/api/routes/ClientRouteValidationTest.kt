@@ -3,6 +3,7 @@ package com.companyb.companyapp.api.routes
 import com.companyb.companyapp.client.ClientRoutes
 import com.companyb.companyapp.client.ClientTable
 import com.companyb.companyapp.contracts.client.ClientResponse
+import kotlinx.serialization.json.encodeToJsonElement
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
@@ -32,12 +33,18 @@ class ClientRouteValidationTest : RouteValidationBase() {
     fun `POST client blank lastName returns 400`() = assertPost(400, "/api/clients", clientBody("lastName" to "  "))
 
     @Test
-    fun `POST client partial BP systolic only returns 400`() =
-        assertPost(400, "/api/clients", clientBody("systolicBp" to 120))
+    fun `POST client partial BP systolic only returns 400`() = assertPartialBpError("systolicBp" to 120)
 
     @Test
-    fun `POST client partial BP diastolic only returns 400`() =
-        assertPost(400, "/api/clients", clientBody("diastolicBp" to 80))
+    fun `POST client partial BP diastolic only returns 400`() = assertPartialBpError("diastolicBp" to 70)
+
+    private fun assertPartialBpError(reading: Pair<String, Int>) {
+        val response = testServer.client.post("/api/clients", clientBody(reading))
+        assertEquals(400, response.code)
+        val message = "Both systolic and diastolic blood pressure must be provided together or not at all"
+        val expected = json.encodeToJsonElement(mapOf("error" to message))
+        assertEquals(expected, json.parseToJsonElement(response.body.string()))
+    }
 
     @Test
     fun `POST client out-of-range age returns 400`() = assertPost(400, "/api/clients", clientBody("age" to 999))
