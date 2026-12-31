@@ -80,6 +80,7 @@ import com.companyb.companyapp.workforce.relief.ReliefInviteRoutes
 import com.companyb.companyapp.workforce.relief.ReliefRequestExpiryJob
 import io.github.oshai.kotlinlogging.KotlinLogging
 import io.javalin.Javalin
+import io.javalin.http.BadRequestResponse
 import io.javalin.http.HttpStatus
 import io.javalin.http.UnauthorizedResponse
 import io.javalin.http.staticfiles.Location
@@ -281,6 +282,11 @@ private fun registerAuthRoutes(config: io.javalin.config.JavalinConfig) {
 }
 
 internal fun registerExceptionHandlers(config: io.javalin.config.JavalinConfig) {
+    config.routes.exception(BadRequestResponse::class.java) { e, ctx ->
+        TraceIdFilter.echo(ctx)
+        ctx.status(HTTP_BAD_REQUEST).json(mapOf("error" to (e.message ?: "Bad Request")))
+        RequestLog.complete(ctx)
+    }
     config.routes.exception(ValidationException::class.java) { e, ctx ->
         TraceIdFilter.echo(ctx)
         ctx.status(HTTP_BAD_REQUEST).json(mapOf("error" to (e.message ?: "Bad Request")))

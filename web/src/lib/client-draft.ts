@@ -1,5 +1,19 @@
 import type { S } from "../api/client";
-import type { ClientDraft } from "../components/ClientForm.svelte";
+
+export type ClientDraft = {
+    firstName: string;
+    lastName: string;
+    middleName: string;
+    suffix: string;
+    phoneNumber: string;
+    address: string;
+    gender: "M" | "F" | "";
+    age: string;
+    earlierVisits: string;
+    systolicBp: number | null;
+    diastolicBp: number | null;
+    medicalConditions: string;
+};
 
 export function emptyDraft(name = ""): ClientDraft {
     // "Dela Cruz, Juan" or "Juan Dela Cruz" typed in a search box seeds the form.
@@ -21,8 +35,8 @@ export function emptyDraft(name = ""): ClientDraft {
         gender: "",
         age: "",
         earlierVisits: "",
-        systolicBp: "",
-        diastolicBp: "",
+        systolicBp: null,
+        diastolicBp: null,
         medicalConditions: "",
     };
 }
@@ -38,14 +52,17 @@ export function draftFrom(c: S["ClientResponse"]): ClientDraft {
         gender: c.gender === "M" || c.gender === "F" ? c.gender : "",
         age: String(c.age),
         earlierVisits: c.earlierVisits ? String(c.earlierVisits) : "",
-        systolicBp: c.systolicBp?.toString() ?? "",
-        diastolicBp: c.diastolicBp?.toString() ?? "",
+        systolicBp: c.systolicBp,
+        diastolicBp: c.diastolicBp,
         medicalConditions: c.medicalConditions ?? "",
     };
 }
 
 const opt = (s: string) => (s.trim() ? s.trim() : null);
-const optInt = (s: string | number) => (String(s).trim() ? Number(s) : null);
+
+export function bpRequired(d: ClientDraft): boolean {
+    return d.systolicBp != null || d.diastolicBp != null;
+}
 
 export function createBody(id: string, d: ClientDraft): S["CreateClientRequest"] {
     return {
@@ -59,8 +76,8 @@ export function createBody(id: string, d: ClientDraft): S["CreateClientRequest"]
         gender: d.gender as "M" | "F",
         age: Number(d.age),
         earlierVisits: Number(d.earlierVisits) || 0,
-        systolicBp: optInt(d.systolicBp),
-        diastolicBp: optInt(d.diastolicBp),
+        systolicBp: d.systolicBp,
+        diastolicBp: d.diastolicBp,
         medicalConditions: opt(d.medicalConditions),
     };
 }
@@ -77,14 +94,13 @@ export function updateBody(before: S["ClientResponse"], d: ClientDraft): S["Upda
         if (nv) body[k] = nv;
         else clear.push(k);
     }
-    // BP clears only as a pair.
-    const sys = optInt(d.systolicBp);
-    const dia = optInt(d.diastolicBp);
-    if (sys === null && dia === null) {
+    // PATCH sets or clears BP only as a pair, even when one reading is unchanged.
+    const { systolicBp: sys, diastolicBp: dia } = d;
+    if (!bpRequired(d)) {
         if (before.systolicBp !== null || before.diastolicBp !== null) clear.push("systolicBp", "diastolicBp");
-    } else {
-        if (sys !== null && sys !== before.systolicBp) body.systolicBp = sys;
-        if (dia !== null && dia !== before.diastolicBp) body.diastolicBp = dia;
+    } else if (sys !== before.systolicBp || dia !== before.diastolicBp) {
+        body.systolicBp = sys;
+        body.diastolicBp = dia;
     }
     if (Number(d.age) !== before.age) body.age = Number(d.age);
     if ((Number(d.earlierVisits) || 0) !== (before.earlierVisits ?? 0)) body.earlierVisits = Number(d.earlierVisits) || 0;

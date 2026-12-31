@@ -6,10 +6,6 @@ import com.companyb.companyapp.client.ClientRoutes
 import com.companyb.companyapp.commerce.BranchInventoryRoutes
 import com.companyb.companyapp.commerce.ProductRoutes
 import com.companyb.companyapp.commerce.ProductSaleRoutes
-import com.companyb.companyapp.exception.ConflictException
-import com.companyb.companyapp.exception.ForbiddenException
-import com.companyb.companyapp.exception.NotFoundException
-import com.companyb.companyapp.exception.ValidationException
 import com.companyb.companyapp.finance.AllowanceRoutes
 import com.companyb.companyapp.finance.CompensationRoutes
 import com.companyb.companyapp.finance.ExpenseRoutes
@@ -17,6 +13,7 @@ import com.companyb.companyapp.http.KotlinxSerializationMapper
 import com.companyb.companyapp.identity.JwtService
 import com.companyb.companyapp.identity.Password
 import com.companyb.companyapp.notification.NotificationRoutes
+import com.companyb.companyapp.registerExceptionHandlers
 import com.companyb.companyapp.remittance.RemittanceRoutes
 import com.companyb.companyapp.reporting.DailySalesSummaryRoutes
 import com.companyb.companyapp.reporting.ExportRoutes
@@ -89,18 +86,7 @@ abstract class RouteValidationBase : BasePostgresTest() {
                     Database.connect(TestDatabaseLifecycle.requireTestDataSource())
                     ctx.attribute("userId", TEST_USER_ID.toString())
                 }
-                cfg.routes.exception(ValidationException::class.java) { e, ctx ->
-                    ctx.status(400).json(mapOf("error" to (e.message ?: "Bad Request")))
-                }
-                cfg.routes.exception(ForbiddenException::class.java) { e, ctx ->
-                    ctx.status(403).json(mapOf("error" to (e.message ?: "Forbidden")))
-                }
-                cfg.routes.exception(NotFoundException::class.java) { e, ctx ->
-                    ctx.status(404).json(mapOf("error" to (e.message ?: "Not Found")))
-                }
-                cfg.routes.exception(ConflictException::class.java) { e, ctx ->
-                    ctx.status(409).json(mapOf("error" to (e.message ?: "Conflict")))
-                }
+                registerExceptionHandlers(cfg)
                 registerAllRoutes(cfg)
             }
         }
